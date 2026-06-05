@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MK Mart V3</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#f5f5f5;padding-bottom:220px}
+header{background:#0c831f;color:#fff;text-align:center;padding:15px}
+.notice,.panel,.search,.product,.cart{background:#fff}
+.notice{margin:10px;padding:10px;border-radius:8px}
+.search{padding:10px}
+input,textarea{width:100%;padding:10px;margin:5px 0;box-sizing:border-box}
+.products{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:10px}
+.product{padding:10px;border-radius:8px}
+.btn{background:#0c831f;color:#fff;border:none;padding:8px 10px;border-radius:5px;cursor:pointer}
+.red{background:#c62828}
+.panel{display:none;margin:10px;padding:10px;border-radius:8px}
+.cart{position:fixed;bottom:0;left:0;right:0;padding:10px;box-shadow:0 -2px 10px rgba(0,0,0,.2)}
+table{width:100%;border-collapse:collapse}td,th{border:1px solid #ddd;padding:6px}
+</style>
+</head>
+<body>
+
+<header><h2>MK MART</h2></header>
+<div id="notice" class="notice"></div>
+
+<div class="search">
+<input id="search" placeholder="Search Product" onkeyup="renderProducts()">
+<button class="btn" onclick="adminLogin()">Admin Login</button>
+</div>
+
+<div id="adminPanel" class="panel">
+<h3>Admin Panel</h3>
+<button class="btn red" onclick="closeAdmin()">Back</button>
+
+<h4>Change Admin Password</h4>
+<input id="newPass" type="password">
+<button class="btn" onclick="changePassword()">Save Password</button>
+
+<h4>WhatsApp Order Number</h4>
+<input id="waNo">
+<button class="btn" onclick="saveWhatsApp()">Save Number</button>
+
+<h4>Customer Notice</h4>
+<textarea id="note"></textarea>
+<button class="btn" onclick="saveNote()">Save Notice</button>
+
+<h4>Store Settings</h4>
+<input id="deliveryCharge" type="number" placeholder="Delivery Charge">
+<input id="minOrder" type="number" placeholder="Minimum Order Amount">
+<button class="btn" onclick="saveSettings()">Save Settings</button>
+
+<h4>Add Product</h4>
+<input id="pname" placeholder="Product Name">
+<input id="pcategory" placeholder="Category">
+<input id="pqty" placeholder="Quantity">
+<input id="pprice" type="number" placeholder="Price">
+<button class="btn" onclick="addProduct()">Add Product</button>
+
+<div id="productTable"></div>
+</div>
+
+<div id="products" class="products"></div>
+
+<div class="cart">
+<input id="custName" placeholder="Customer Name">
+<input id="custMobile" placeholder="Mobile Number">
+<input id="custAddress" placeholder="Village / Address">
+<h3>Total ₹ <span id="total">0</span></h3>
+<button class="btn" onclick="placeOrder()">Place Order</button>
+</div>
+
+<script>
+let products=JSON.parse(localStorage.getItem("products"))||[
+{id:1,name:"Potato",qty:"1 Kg",category:"Vegetables",price:30},
+{id:2,name:"Onion",qty:"1 Kg",category:"Vegetables",price:35},
+{id:3,name:"Rice",qty:"5 Kg",category:"Rice",price:250}
+];
+
+let cart={};
+let adminPassword=localStorage.getItem("adminPassword")||"1234";
+let wa=localStorage.getItem("wa")||"919078072266";
+
+function saveProducts(){
+localStorage.setItem("products",JSON.stringify(products));
+}
+
+function renderProducts(){
+let s=(document.getElementById("search").value||"").toLowerCase();
+document.getElementById("products").innerHTML=products.filter(p=>p.name.toLowerCase().includes(s)).map(p=>`
+<div class="product">
+<b>${p.name}</b><br>
+${p.qty}<br>
+₹${p.price}<br><br>
+<button class="btn" onclick="addCart(${p.id})">+</button>
+<button class="btn red" onclick="removeCart(${p.id})">-</button>
+<div>Qty In Cart: ${cart[p.id]||0}</div>
+</div>`).join("");
+}
+
+function addCart(id){
+cart[id]=(cart[id]||0)+1;
+updateTotal();
+renderProducts();
+}
+
+function removeCart(id){
+if(cart[id]) cart[id]--;
+updateTotal();
+renderProducts();
+}
+
+function updateTotal(){
+let total=0;
+for(let id in cart){
+let p=products.find(x=>x.id==id);
+if(p) total+=p.price*cart[id];
+}
+document.getElementById("total").innerText=total;
+}
+
+function adminLogin(){
+let u=prompt("Username");
+let p=prompt("Password");
+if(u==="admin" && p===adminPassword){
+document.getElementById("adminPanel").style.display="block";
+loadAdmin();
+}else{
+alert("Invalid Login");
+}
+}
+
+function closeAdmin(){
+document.getElementById("adminPanel").style.display="none";
+}
+
+function changePassword(){
+adminPassword=document.getElementById("newPass").value;
+localStorage.setItem("adminPassword",adminPassword);
+alert("Password Changed");
+}
+
+function saveWhatsApp(){
+wa=document.getElementById("waNo").value;
+localStorage.setItem("wa",wa);
+alert("Saved");
+}
+
+function saveNote(){
+localStorage.setItem("note",document.getElementById("note").value);
+loadNotice();
+alert("Notice Saved");
+}
+
+function loadNotice(){
+document.getElementById("notice").innerText=localStorage.getItem("note")||"";
+}
+
+function saveSettings(){
+localStorage.setItem("deliveryCharge",document.getElementById("deliveryCharge").value||0);
+localStorage.setItem("minOrder",document.getElementById("minOrder").value||0);
+alert("Settings Saved");
+}
+
+function addProduct(){
+products.push({
+id:Date.now(),
+name:pname.value,
+category:pcategory.value,
+qty:pqty.value,
+price:Number(pprice.value)
+});
+saveProducts();
+loadAdmin();
+renderProducts();
+}
+
+function deleteProduct(id){
+products=products.filter(p=>p.id!==id);
+saveProducts();
+loadAdmin();
+renderProducts();
+}
+
+function loadAdmin(){
+waNo.value=wa;
+note.value=localStorage.getItem("note")||"";
+deliveryCharge.value=localStorage.getItem("deliveryCharge")||0;
+minOrder.value=localStorage.getItem("minOrder")||0;
+
+productTable.innerHTML="<table><tr><th>Product</th><th>Price</th><th>Delete</th></tr>"+
+products.map(p=>`<tr><td>${p.name}</td><td>₹${p.price}</td><td><button onclick="deleteProduct(${p.id})">Delete</button></td></tr>`).join("")+"</table>";
+}
+
+function placeOrder(){
+
+let name=custName.value;
+let mobile=custMobile.value;
+let address=custAddress.value;
+
+if(!name||!address||mobile.length<10){
+alert("Please enter customer details");
+return;
+}
+
+let subtotal=0;
+let summary="ORDER SUMMARY\\n\\n";
+
+for(let id in cart){
+if(cart[id]>0){
+let p=products.find(x=>x.id==id);
+let line=p.price*cart[id];
+subtotal+=line;
+summary+=p.name+" x "+cart[id]+" = ₹"+line+"\\n";
+}
+}
+
+if(subtotal===0){
+alert("Cart Empty");
+return;
+}
+
+let min=+(localStorage.getItem("minOrder")||0);
+if(subtotal<min){
+alert("Minimum order amount ₹"+min);
+return;
+}
+
+let delivery=+(localStorage.getItem("deliveryCharge")||0);
+let grand=subtotal+delivery;
+
+summary+="\\nSubtotal : ₹"+subtotal;
+summary+="\\nDelivery : ₹"+delivery;
+summary+="\\n----------------";
+summary+="\\nGrand Total : ₹"+grand;
+
+if(!confirm(summary+"\\n\\nProceed Order?")) return;
+
+let msg="MK MART ORDER%0A%0A";
+msg+="Customer: "+name+"%0A";
+msg+="Mobile: "+mobile+"%0A";
+msg+="Address: "+address+"%0A%0A";
+
+for(let id in cart){
+if(cart[id]>0){
+let p=products.find(x=>x.id==id);
+msg+=p.name+" x "+cart[id]+" = ₹"+(p.price*cart[id])+"%0A";
+}
+}
+
+msg+="%0ASubtotal = ₹"+subtotal;
+msg+="%0ADelivery = ₹"+delivery;
+msg+="%0AGrand Total = ₹"+grand;
+
+window.open("https://wa.me/"+wa+"?text="+msg,"_blank");
+}
+
+loadNotice();
+renderProducts();
+</script>
+
+</body>
+</html>
